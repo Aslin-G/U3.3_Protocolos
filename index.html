@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protocolos de Comunicación en Sistemas</title>
+    
+    <!-- Librerías base (Para entorno 100% offline, descarga estos JS y enlázalos localmente) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        /* Tipografía académica global */
+        * { font-family: 'Times New Roman', Times, serif !important; }
+
+        body { background-color: #ffffff; color: #1f2937; overflow-x: hidden; }
+        .shadow-soft { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); }
+
+        /* Fondo del Simulador */
+        .system-grid {
+            background-color: #fdf4ff;
+            background-image: 
+                linear-gradient(#f0abfc 1px, transparent 1px),
+                linear-gradient(90deg, #f0abfc 1px, transparent 1px);
+            background-size: 20px 20px;
+            border: 2px solid #e879f9;
+            position: relative;
+        }
+
+        /* Componentes interactivos */
+        .interactive-btn { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; user-select: none; }
+        .interactive-btn:active { transform: scale(0.95); }
+        .interactive-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; filter: grayscale(1); }
+
+        /* Modos de Botones Toggle */
+        .toggle-btn { transition: all 0.3s; }
+        .toggle-active { background-color: #a21caf !important; color: white !important; border-color: #701a75 !important; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+
+        /* Animaciones de Bits/Paquetes */
+        .data-packet {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #d946ef;
+            box-shadow: 0 0 8px #d946ef;
+            transition: all linear;
+            z-index: 10;
+        }
+
+        .data-packet.parallel-packet {
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            background-color: #c026d3;
+            box-shadow: 0 0 5px #c026d3;
+        }
+
+        /* Trazados SVG Dinámicos */
+        .wire-path { stroke-width: 4; fill: none; stroke-linecap: round; transition: all 0.3s; }
+        .wire-idle { stroke: #e879f9; opacity: 0.5; }
+        .wire-parallel { stroke-width: 16; stroke: #e879f9; opacity: 0.3; stroke-dasharray: 2 4; }
+
+        /* Estilos Drag and Drop (Cuestionario) */
+        .draggable-item { cursor: grab; transition: transform 0.2s, box-shadow 0.2s; user-select: none; z-index: 10; }
+        .draggable-item:active { cursor: grabbing; transform: scale(0.95); }
+        .draggable-item.dragging { opacity: 0.5; }
+        
+        .drop-zone { border: 2px dashed #d946ef; transition: all 0.3s; min-height: 60px; }
+        .drop-zone.drag-over { border-color: #a21caf; background-color: #fdf4ff; transform: scale(1.02); }
+        .drop-zone.matched { border: 2px solid #10b981; background-color: #dcfce7; }
+        .shake-error { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; border-color: #ef4444 !important; background-color: #fee2e2 !important; }
+        
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Estilos IA Chat */
+        .ai-chat-enter { transform: translateY(100%); opacity: 0; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease-out; }
+        .ai-chat-enter-active { transform: translateY(0); opacity: 1; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #fdf4ff; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #f0abfc; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d946ef; }
+        
+    </style>
+</head>
+<body class="h-screen flex flex-col bg-white overflow-hidden">
+
+    <!-- Pantalla de Inicio -->
+    <div id="welcome-screen" class="fixed inset-0 bg-slate-50/95 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+        <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl border border-fuchsia-200 p-8 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-fuchsia-500 via-purple-500 to-pink-500"></div>
+            
+            <h1 class="text-2xl font-bold text-fuchsia-900 mb-2 uppercase tracking-wide mt-2">Práctica de Laboratorio</h1>
+            <h2 class="text-xl font-bold text-fuchsia-700 mb-6">Protocolos de Comunicación</h2>
+            
+            <div class="bg-fuchsia-50 border border-fuchsia-200 rounded-xl p-4 mb-6 relative z-10">
+                <label for="student-name" class="block text-left text-sm font-bold text-fuchsia-900 mb-2">Ingrese su nombre completo:</label>
+                <input type="text" id="student-name" class="w-full px-4 py-3 rounded-lg border border-fuchsia-300 focus:ring-2 focus:ring-fuchsia-500 focus:border-fuchsia-500 outline-none transition-all text-fuchsia-900 font-bold" placeholder="Ej. Valeria Montes">
+                <p id="name-error" class="text-red-500 text-xs text-left mt-2 hidden font-bold">⚠️ Requerido para la certificación.</p>
+            </div>
+
+            <button type="button" id="btn-enter" class="w-full py-3 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-bold rounded-xl shadow-md transition-all hover:-translate-y-0.5 mb-6 text-lg relative z-10">
+                Iniciar Transmisión
+            </button>
+
+            <div class="border-t border-fuchsia-100 pt-5 mt-2">
+                <p class="text-xs text-fuchsia-400 uppercase tracking-widest font-bold mb-1">Autoría y Diseño Pedagógico:</p>
+                <p class="text-md text-fuchsia-800 font-bold">Aslin Gonzalo Botello Plata</p>
+                <p class="text-xs text-fuchsia-500 mt-1">Universidad de La Guajira</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Encabezado -->
+    <header class="bg-white border-b border-fuchsia-100 shadow-sm p-4 flex justify-between items-center z-20 relative min-h-[80px]">
+        <div class="flex flex-col">
+            <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-fuchsia-800 to-purple-600 uppercase tracking-wide drop-shadow-sm">
+                Unidad 04: Reglas de Comunicación
+            </h1>
+            <p class="text-fuchsia-500 text-sm italic font-semibold">Señales Seriales/Paralelas y Métodos Duplex</p>
+        </div>
+        <div class="flex items-center gap-6">
+            <div id="student-badge" class="hidden flex-col text-right">
+                <span class="text-xs text-fuchsia-400 uppercase font-bold tracking-wider">Estudiante</span>
+                <span class="text-sm font-bold text-fuchsia-700" id="display-name"></span>
+            </div>
+            <button type="button" id="btnNextAction" class="px-6 py-2.5 bg-gradient-to-r from-purple-700 to-fuchsia-800 hover:from-purple-600 hover:to-fuchsia-700 text-white font-bold shadow-md hover:-translate-y-0.5 transition-all duration-300 rounded-xl flex items-center gap-2">
+                <span id="btnNextActionText">Ir a la Evaluación Interactiva</span>
+                <svg id="btnNextActionIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Área Principal -->
+    <main class="flex-1 overflow-hidden relative bg-white">
+        
+        <!-- VISTA DEL SIMULADOR -->
+        <div id="sim-view" class="absolute inset-0 flex flex-col xl:flex-row p-6 gap-6 overflow-y-auto transition-opacity duration-500">
+            
+            <!-- Columna Izquierda: Arquitectura -->
+            <div class="flex-1 flex flex-col gap-4">
+                <div class="bg-white rounded-2xl shadow-soft border border-fuchsia-100 p-4 flex flex-col flex-1 relative min-h-[500px]">
+                    <div class="absolute -top-3.5 left-6 bg-gradient-to-r from-fuchsia-700 to-purple-600 text-white px-4 py-1 rounded-full font-bold text-xs uppercase tracking-wider shadow-sm">
+                        Enlace de Comunicaciones
+                    </div>
+
+                    <!-- Panel de Configuración -->
+                    <div class="flex gap-4 mt-2 mb-2 z-10 flex-wrap">
+                        <div class="flex-1 bg-fuchsia-50 p-2 rounded-xl border border-fuchsia-200 flex flex-col items-center">
+                            <span class="text-[0.65rem] font-bold text-fuchsia-700 uppercase mb-1">Modo de Envío</span>
+                            <div class="flex gap-1 bg-white p-1 rounded-lg border border-fuchsia-100">
+                                <button id="btn-mod-serial" class="toggle-btn toggle-active px-3 py-1 rounded text-xs font-bold text-fuchsia-600">Serial (1 Bit)</button>
+                                <button id="btn-mod-paralelo" class="toggle-btn px-3 py-1 rounded text-xs font-bold text-fuchsia-600">Paralelo (8 Bits)</button>
+                            </div>
+                        </div>
+                        <div class="flex-2 bg-purple-50 p-2 rounded-xl border border-purple-200 flex flex-col items-center">
+                            <span class="text-[0.65rem] font-bold text-purple-700 uppercase mb-1">Direccionalidad del Medio</span>
+                            <div class="flex gap-1 bg-white p-1 rounded-lg border border-purple-100">
+                                <button id="btn-dir-simplex" class="toggle-btn px-3 py-1 rounded text-xs font-bold text-purple-600">Simplex</button>
+                                <button id="btn-dir-half" class="toggle-btn toggle-active px-3 py-1 rounded text-xs font-bold text-purple-600">Half-Duplex</button>
+                                <button id="btn-dir-full" class="toggle-btn px-3 py-1 rounded text-xs font-bold text-purple-600">Full-Duplex</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lienzo Interactivo -->
+                    <div class="system-grid flex-1 rounded-xl p-4 relative overflow-hidden flex flex-row items-center justify-between" id="system-container">
+                        
+                        <!-- SVG de Cables base -->
+                        <svg class="absolute inset-0 w-full h-full pointer-events-none" id="routing-svg">
+                            <path class="wire-path wire-idle" id="w-main-link" />
+                        </svg>
+
+                        <!-- Device A -->
+                        <div class="w-48 bg-white border-4 border-fuchsia-400 rounded-xl p-4 shadow-lg relative flex flex-col items-center z-10" id="node-a">
+                            <div class="absolute -top-3 bg-fuchsia-700 text-white px-3 py-0.5 rounded font-bold uppercase tracking-widest text-[0.65rem]">Dispositivo A</div>
+                            
+                            <div class="text-4xl mb-2 mt-2">💻</div>
+                            <div class="text-xs text-fuchsia-600 font-bold mb-3">Transceptor Local</div>
+                            
+                            <button id="btn-send-a" class="interactive-btn w-full py-2 bg-gradient-to-r from-fuchsia-500 to-fuchsia-600 text-white rounded font-bold text-sm shadow mb-2">
+                                Emitir a (B) ➔
+                            </button>
+                            
+                            <div class="w-full text-left text-[0.65rem] text-slate-500 bg-slate-50 p-2 rounded border border-slate-200 mt-2 h-16 overflow-hidden">
+                                <strong>Log RX A:</strong><br>
+                                <span id="log-rx-a">Esperando...</span>
+                            </div>
+                        </div>
+
+                        <!-- Spacer para animación -->
+                        <div class="flex-1 h-full relative" id="animation-zone"></div>
+
+                        <!-- Device B -->
+                        <div class="w-48 bg-white border-4 border-purple-400 rounded-xl p-4 shadow-lg relative flex flex-col items-center z-10" id="node-b">
+                            <div class="absolute -top-3 bg-purple-700 text-white px-3 py-0.5 rounded font-bold uppercase tracking-widest text-[0.65rem]">Dispositivo B</div>
+                            
+                            <div class="text-4xl mb-2 mt-2">🖧</div>
+                            <div class="text-xs text-purple-600 font-bold mb-3">Transceptor Remoto</div>
+                            
+                            <button id="btn-send-b" class="interactive-btn w-full py-2 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded font-bold text-sm shadow mb-2">
+                                ⬅ Emitir a (A)
+                            </button>
+
+                            <div class="w-full text-left text-[0.65rem] text-slate-500 bg-slate-50 p-2 rounded border border-slate-200 mt-2 h-16 overflow-hidden">
+                                <strong>Log RX B:</strong><br>
+                                <span id="log-rx-b">Esperando...</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Columna Derecha: Análisis y Misiones -->
+            <div class="w-full xl:w-[380px] flex flex-col gap-4">
+                
+                <!-- Panel de Misiones -->
+                <div class="bg-white rounded-2xl shadow-soft border border-fuchsia-200 p-5 flex flex-col">
+                    <h3 class="font-bold text-fuchsia-900 uppercase tracking-wide border-b border-fuchsia-100 pb-2 mb-3 text-sm flex items-center gap-2">
+                        <svg class="w-4 h-4 text-fuchsia-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Análisis Práctico
+                    </h3>
+                    <div class="flex flex-col gap-2">
+                        <div id="mission-serial" class="flex items-center gap-3 p-2 bg-pink-50 border border-pink-200 rounded-lg text-xs text-pink-800 font-bold transition-all">
+                            <div class="w-6 h-6 rounded-full bg-white flex items-center justify-center border border-pink-300 flex-shrink-0">1</div>
+                            <span>Ejecutar Transmisión Serial.</span>
+                        </div>
+                        <div id="mission-parallel" class="flex items-center gap-3 p-2 bg-pink-50 border border-pink-200 rounded-lg text-xs text-pink-800 font-bold transition-all">
+                            <div class="w-6 h-6 rounded-full bg-white flex items-center justify-center border border-pink-300 flex-shrink-0">2</div>
+                            <span>Ejecutar Transmisión Paralela.</span>
+                        </div>
+                        <div id="mission-half" class="flex items-center gap-3 p-2 bg-pink-50 border border-pink-200 rounded-lg text-xs text-pink-800 font-bold transition-all">
+                            <div class="w-6 h-6 rounded-full bg-white flex items-center justify-center border border-pink-300 flex-shrink-0">3</div>
+                            <span>Validar bloqueo de canal en Half-Duplex (Colisión evitada).</span>
+                        </div>
+                        <div id="mission-full" class="flex items-center gap-3 p-2 bg-pink-50 border border-pink-200 rounded-lg text-xs text-pink-800 font-bold transition-all">
+                            <div class="w-6 h-6 rounded-full bg-white flex items-center justify-center border border-pink-300 flex-shrink-0">4</div>
+                            <span>Cruzar paquetes en Full-Duplex simultáneamente.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel de Log del Sistema -->
+                <div class="bg-gradient-to-br from-fuchsia-50 to-pink-50 rounded-2xl shadow-soft border border-fuchsia-200 p-5 flex-1 flex flex-col relative overflow-hidden">
+                    <h2 class="text-sm font-bold text-fuchsia-900 uppercase mb-3 border-b border-fuchsia-200 pb-2 relative z-10">
+                        Monitor de Paquetes
+                    </h2>
+                    
+                    <div id="log-text" class="text-slate-700 text-[0.75rem] leading-relaxed overflow-y-auto relative z-10 bg-white/90 p-4 rounded-xl shadow-inner border border-white h-full flex flex-col gap-2 font-mono">
+                        <span class="text-fuchsia-600 font-bold">Iniciando Analizador de Protocolos...</span>
+                        <span class="text-slate-500">Configure los parámetros y emita datos.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA DE EVALUACIÓN (JUEGO DRAG & DROP OFFLINE) -->
+        <div id="quiz-view" class="absolute inset-0 flex-col p-6 gap-6 hidden transition-opacity duration-500 bg-slate-50/95 backdrop-blur-md z-30 overflow-y-auto">
+            
+            <div class="max-w-6xl w-full mx-auto bg-white rounded-2xl shadow-2xl border border-fuchsia-200 p-8 my-auto">
+                
+                <div class="flex justify-between items-end mb-6 border-b border-gray-200 pb-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-fuchsia-900 uppercase tracking-wide">Evaluación de Protocolos</h2>
+                        <p class="text-gray-600 mt-1">Arrastra los conceptos de la izquierda hacia su definición correcta en la derecha.</p>
+                    </div>
+                    <div class="flex gap-6 text-right">
+                        <div>
+                            <div class="text-sm font-bold text-gray-500 uppercase tracking-widest">Errores</div>
+                            <div class="text-3xl font-bold text-red-500" id="error-score">0 / 5</div>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-gray-500 uppercase tracking-widest">Aciertos</div>
+                            <div class="text-3xl font-bold text-fuchsia-600" id="match-score">0 / 10</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="quiz-playground" class="flex flex-col md:flex-row gap-8">
+                    <!-- Elementos Arrastrables -->
+                    <div class="w-full md:w-1/3 flex flex-col gap-2 overflow-y-auto pr-2" id="draggables-container" style="max-height: 55vh;"></div>
+                    <!-- Zonas de Destino -->
+                    <div class="w-full md:w-2/3 flex flex-col gap-3 overflow-y-auto pr-2" id="dropzones-container" style="max-height: 55vh;"></div>
+                </div>
+
+                <!-- Pantalla Victoria / Derrota (Oculta por defecto) -->
+                <div id="quiz-victory" class="hidden"></div>
+
+            </div>
+        </div>
+
+        <!-- Tutor Local Interactivo (Chatbot Autónomo Offline) -->
+        <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+            <!-- Ventana de Chat -->
+            <div id="ai-chat-window" class="ai-chat-enter hidden flex-col w-80 h-96 bg-white border border-fuchsia-200 shadow-2xl rounded-2xl mb-4 overflow-hidden font-sans">
+                <div class="bg-gradient-to-r from-fuchsia-700 to-purple-700 text-white p-3 flex justify-between items-center shadow-md z-10">
+                    <div class="flex items-center gap-2 font-bold">
+                        <span class="text-xl">🤖</span> Tutor de Protocolos
+                    </div>
+                    <button id="btn-close-chat" class="text-fuchsia-200 hover:text-white transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <div id="chat-messages" class="flex-1 p-4 overflow-y-auto bg-slate-50 flex flex-col gap-3 text-sm">
+                    <div class="bg-fuchsia-100 text-fuchsia-900 p-3 rounded-lg rounded-tl-none self-start shadow-sm border border-fuchsia-200">
+                        ¡Hola! Soy tu tutor offline. Estoy revisando la configuración de la red (Serial/Paralelo, Duplex). Pregúntame sobre los modos de transmisión o cómo evitar colisiones en la red.
+                    </div>
+                </div>
+                <div class="p-3 bg-white border-t border-fuchsia-100 flex gap-2 items-center">
+                    <input type="text" id="chat-input" class="flex-1 bg-gray-50 border border-fuchsia-300 rounded-full px-4 py-2 outline-none focus:border-fuchsia-500 focus:ring-1 focus:ring-fuchsia-500 transition-all text-sm" placeholder="Ej. ¿Qué es Full Duplex?">
+                    <button id="btn-send-chat" class="w-9 h-9 bg-fuchsia-600 hover:bg-fuchsia-700 text-white rounded-full flex items-center justify-center shadow-md transition-colors disabled:opacity-50">
+                        <svg class="w-4 h-4 ml-[-2px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Botón Flotante -->
+            <button id="btn-open-chat" class="bg-fuchsia-600 hover:bg-fuchsia-700 text-white rounded-full p-4 shadow-xl hover:shadow-2xl transition-all hover:-translate-y-1 group flex items-center justify-center gap-2 border-2 border-fuchsia-400 font-sans">
+                <span class="text-2xl group-hover:scale-110 transition-transform">🤖</span>
+                <span class="font-bold hidden md:block pr-2">Asistente</span>
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        // --- ESTADO Y DATOS DE LA SIMULACIÓN ---
+        const simState = {
+            studentName: '',
+            startTime: null,
+            interactions: 0,
+            mode: 'serial', // 'serial' o 'parallel'
+            duplex: 'half', // 'simplex', 'half', 'full'
+            isSendingA: false,
+            isSendingB: false,
+            missions: { serial: false, parallel: false, half: false, full: false },
+            score: 0,
+            errors: 0
+        };
+
+        // 10 Conceptos de Evaluación (Protocolos)
+        const matchData = [
+            { id: 'simplex', term: 'Simplex', desc: 'Comunicación en un solo sentido permanentemente (Ej. Radio o TV). Un dispositivo solo transmite y el otro solo recibe.' },
+            { id: 'half', term: 'Half-Duplex', desc: 'Comunicación bidireccional, pero solo un dispositivo puede transmitir a la vez. Si ambos hablan, hay colisión (Ej. Walkie-Talkie).' },
+            { id: 'full', term: 'Full-Duplex', desc: 'Comunicación bidireccional simultánea. Ambos dispositivos pueden transmitir y recibir al mismo tiempo sin interferirse.' },
+            { id: 'serial', term: 'Transmisión Serial', desc: 'Los bits de un mensaje viajan uno tras otro formando una fila india a través de un único canal de datos.' },
+            { id: 'paralela', term: 'Transmisión Paralela', desc: 'Los bits de un mensaje viajan todos al mismo tiempo a través de múltiples canales o hilos.' },
+            { id: 'sincrono', term: 'Protocolo Sincrónico', desc: 'La transmisión está coordinada por una señal de reloj compartida entre el emisor y el receptor (Ej. SPI, I2C).' },
+            { id: 'asincrono', term: 'Protocolo Asincrónico', desc: 'No hay línea de reloj. Emisor y receptor deben acordar previamente una velocidad (Baud rate) para entenderse (Ej. UART).' },
+            { id: 'handshake', term: 'Handshaking', desc: 'Intercambio de señales de control previo a la transmisión para confirmar que el receptor está listo para aceptar datos.' },
+            { id: 'baud', term: 'Baud Rate', desc: 'Unidad de medida que indica la velocidad de señalización (cuántas veces cambia la señal por segundo) en un canal de comunicación.' },
+            { id: 'paridad', term: 'Bit de Paridad', desc: 'Un bit extra añadido al final de un paquete de datos básico que ayuda a detectar si hubo errores durante la transmisión.' }
+        ];
+
+        let matchedCount = 0;
+
+        // --- DOM Elements ---
+        const els = {
+            welcomeScreen: document.getElementById('welcome-screen'),
+            inputName: document.getElementById('student-name'),
+            nameError: document.getElementById('name-error'),
+            btnEnter: document.getElementById('btn-enter'),
+            displayName: document.getElementById('display-name'),
+            badge: document.getElementById('student-badge'),
+
+            simView: document.getElementById('sim-view'),
+            quizView: document.getElementById('quiz-view'),
+            btnNext: document.getElementById('btnNextAction'),
+
+            btnModSerial: document.getElementById('btn-mod-serial'),
+            btnModParallel: document.getElementById('btn-mod-paralelo'),
+            btnDirSimplex: document.getElementById('btn-dir-simplex'),
+            btnDirHalf: document.getElementById('btn-dir-half'),
+            btnDirFull: document.getElementById('btn-dir-full'),
+
+            btnSendA: document.getElementById('btn-send-a'),
+            btnSendB: document.getElementById('btn-send-b'),
+            logRxA: document.getElementById('log-rx-a'),
+            logRxB: document.getElementById('log-rx-b'),
+            
+            nodeA: document.getElementById('node-a'),
+            nodeB: document.getElementById('node-b'),
+            animZone: document.getElementById('animation-zone'),
+
+            missionSerial: document.getElementById('mission-serial'),
+            missionParallel: document.getElementById('mission-parallel'),
+            missionHalf: document.getElementById('mission-half'),
+            missionFull: document.getElementById('mission-full'),
+            logText: document.getElementById('log-text'),
+
+            quizPlayground: document.getElementById('quiz-playground'),
+            dragContainer: document.getElementById('draggables-container'),
+            dropContainer: document.getElementById('dropzones-container'),
+            scoreDisplay: document.getElementById('match-score'),
+            errorDisplay: document.getElementById('error-score'),
+            quizVictory: document.getElementById('quiz-victory'),
+            
+            chatWindow: document.getElementById('ai-chat-window'),
+            openChatBtn: document.getElementById('btn-open-chat'),
+            closeChatBtn: document.getElementById('btn-close-chat'),
+            chatMessages: document.getElementById('chat-messages'),
+            chatInput: document.getElementById('chat-input'),
+            btnSendChat: document.getElementById('btn-send-chat')
+        };
+
+        // --- RUTEO DINÁMICO SVG ---
+        function drawWires() {
+            const svg = document.getElementById('routing-svg');
+            if (!svg || svg.offsetParent === null) return; 
+
+            const svgRect = svg.getBoundingClientRect();
+            const getPt = (el, pos) => {
+                const r = el.getBoundingClientRect();
+                let x = 0, y = 0;
+                if(pos === 'right') { x = r.right; y = r.top + r.height/2; }
+                if(pos === 'left') { x = r.left; y = r.top + r.height/2; }
+                return { x: x - svgRect.left, y: y - svgRect.top };
+            };
+
+            const pA = getPt(els.nodeA, 'right');
+            const pB = getPt(els.nodeB, 'left');
+            
+            const mainPath = document.getElementById('w-main-link');
+            if(simState.mode === 'serial') {
+                mainPath.setAttribute('d', `M ${pA.x} ${pA.y} L ${pB.x} ${pB.y}`);
+                mainPath.className.baseVal = "wire-path wire-idle";
+            } else {
+                mainPath.setAttribute('d', `M ${pA.x} ${pA.y} L ${pB.x} ${pB.y}`);
+                mainPath.className.baseVal = "wire-path wire-parallel";
+            }
+        }
+
+        window.addEventListener('resize', drawWires);
+
+        // --- SISTEMA DE LOGS ---
+        function addLog(msg, type = 'normal') {
+            const span = document.createElement('span');
+            if(type === 'error') span.className = 'text-red-600 font-bold';
+            else if(type === 'success') span.className = 'text-emerald-600 font-bold';
+            else if(type === 'warning') span.className = 'text-amber-600 font-bold';
+            else span.className = 'text-slate-700';
+            
+            const time = new Date().toLocaleTimeString('es-ES', {hour12: false, hour: '2-digit', minute:'2-digit', second:'2-digit'});
+            span.innerHTML = `[${time}] ${msg}`;
+            els.logText.appendChild(span);
+            els.logText.scrollTop = els.logText.scrollHeight;
+        }
+
+        // --- CONFIGURACIÓN DE PANELES ---
+        function applyConfig() {
+            // Toggles CSS
+            els.btnModSerial.classList.toggle('toggle-active', simState.mode === 'serial');
+            els.btnModParallel.classList.toggle('toggle-active', simState.mode === 'parallel');
+            
+            els.btnDirSimplex.classList.toggle('toggle-active', simState.duplex === 'simplex');
+            els.btnDirHalf.classList.toggle('toggle-active', simState.duplex === 'half');
+            els.btnDirFull.classList.toggle('toggle-active', simState.duplex === 'full');
+
+            // Simplex Rules: Device B can NEVER send
+            if (simState.duplex === 'simplex') {
+                els.btnSendB.disabled = true;
+                els.btnSendB.title = "En Simplex, B solo es receptor.";
+            } else {
+                if(!simState.isSendingB) els.btnSendB.disabled = false;
+                els.btnSendB.title = "";
+            }
+
+            drawWires();
+            addLog(`Modo configurado: ${simState.mode.toUpperCase()} / ${simState.duplex.toUpperCase()}`);
+        }
+
+        els.btnModSerial.addEventListener('click', () => { simState.mode = 'serial'; applyConfig(); });
+        els.btnModParallel.addEventListener('click', () => { simState.mode = 'parallel'; applyConfig(); });
+        
+        els.btnDirSimplex.addEventListener('click', () => { simState.duplex = 'simplex'; applyConfig(); });
+        els.btnDirHalf.addEventListener('click', () => { simState.duplex = 'half'; applyConfig(); });
+        els.btnDirFull.addEventListener('click', () => { simState.duplex = 'full'; applyConfig(); });
+
+
+        // --- ANIMACIÓN DE TRANSMISIÓN ---
+        function createPacket(startX, startY, endX, endY, delay, isParallel, isFromA) {
+            const p = document.createElement('div');
+            p.className = isParallel ? 'data-packet parallel-packet' : 'data-packet';
+            
+            // Si es de B a A, pintamos de otro color
+            if(!isFromA) {
+                p.style.backgroundColor = '#3b82f6';
+                p.style.boxShadow = '0 0 8px #3b82f6';
+            }
+
+            els.animZone.appendChild(p);
+
+            // Set initial pos (relative to animation zone)
+            const zoneRect = els.animZone.getBoundingClientRect();
+            const relStartX = startX - zoneRect.left;
+            const relStartY = startY - zoneRect.top - 6; // Center vertically
+
+            p.style.left = `${relStartX}px`;
+            p.style.top = `${relStartY}px`;
+
+            // Animate after delay
+            setTimeout(() => {
+                const relEndX = endX - zoneRect.left;
+                const relEndY = endY - zoneRect.top - 6;
+                p.style.transitionDuration = isParallel ? '1s' : '0.5s';
+                p.style.left = `${relEndX}px`;
+                p.style.top = `${relEndY}px`;
+                
+                // Remove when done
+                setTimeout(() => p.remove(), isParallel ? 1000 : 500);
+            }, delay);
+        }
+
+        async function transmit(fromNode) {
+            const isA = fromNode === 'A';
+            const btn = isA ? els.btnSendA : els.btnSendB;
+            const logElement = isA ? els.logRxB : els.logRxA;
+            
+            // Reglas de Bloqueo
+            if(simState.duplex === 'half') {
+                if(isA && simState.isSendingB) { addLog("Colisión evitada: El canal está ocupado por B (Half-Duplex).", "error"); markMission('half'); return; }
+                if(!isA && simState.isSendingA) { addLog("Colisión evitada: El canal está ocupado por A (Half-Duplex).", "error"); markMission('half'); return; }
+            }
+
+            // Inicio TX
+            if(isA) simState.isSendingA = true; else simState.isSendingB = true;
+            btn.disabled = true;
+            
+            simState.interactions++;
+            addLog(`Dispositivo ${fromNode} inició transmisión...`);
+
+            // Full Duplex check (Mission)
+            if(simState.duplex === 'full' && simState.isSendingA && simState.isSendingB) {
+                addLog("Tráfico cruzado detectado exitosamente (Full-Duplex).", "success");
+                markMission('full');
+            }
+
+            const pA = els.nodeA.getBoundingClientRect();
+            const pB = els.nodeB.getBoundingClientRect();
+            
+            const startX = isA ? pA.right : pB.left;
+            const endX = isA ? pB.left - 10 : pA.right + 10;
+            const centerY = pA.top + pA.height/2;
+
+            if (simState.mode === 'serial') {
+                markMission('serial');
+                // Enviar 8 bits uno tras otro
+                for(let i=0; i<8; i++) {
+                    createPacket(startX, centerY, endX, centerY, i * 200, false, isA);
+                }
+                logElement.innerText = "Recibiendo tren serial...";
+                await new Promise(r => setTimeout(r, 1600)); // Esperar a que lleguen
+            } else {
+                markMission('parallel');
+                // Enviar 8 bits en paralelo al mismo tiempo
+                for(let i=0; i<8; i++) {
+                    const offset = (i - 3.5) * 12; // Esparcir verticalmente
+                    createPacket(startX, centerY + offset, endX, centerY + offset, 100, true, isA);
+                }
+                logElement.innerText = "Recibiendo bloque paralelo...";
+                await new Promise(r => setTimeout(r, 1100));
+            }
+
+            logElement.innerHTML = `<span class="text-emerald-600 font-bold">Datos Ok (${simState.mode})</span>`;
+            addLog(`Dispositivo ${isA ? 'B' : 'A'} recibió los datos correctamente.`, "success");
+
+            // Fin TX
+            if(isA) simState.isSendingA = false; else simState.isSendingB = false;
+            
+            // Reactivar botones según reglas
+            if(simState.duplex === 'simplex') {
+                els.btnSendA.disabled = false;
+                els.btnSendB.disabled = true;
+            } else {
+                els.btnSendA.disabled = false;
+                els.btnSendB.disabled = false;
+            }
+        }
+
+        els.btnSendA.addEventListener('click', () => transmit('A'));
+        els.btnSendB.addEventListener('click', () => transmit('B'));
+
+        function markMission(key) {
+            if(!simState.missions[key]) {
+                simState.missions[key] = true;
+                const mEl = document.getElementById(`mission-${key}`);
+                mEl.classList.replace('bg-pink-50', 'bg-emerald-100');
+                mEl.classList.replace('border-pink-200', 'border-emerald-300');
+                mEl.classList.replace('text-pink-800', 'text-emerald-800');
+                mEl.querySelector('div').innerText = '✓';
+                
+                if(simState.missions.serial && simState.missions.parallel && simState.missions.half && simState.missions.full) {
+                    els.btnNext.classList.add('animate-bounce');
+                }
+            }
+        }
+
+        // --- AUTENTICACIÓN ---
+        els.btnEnter.addEventListener('click', () => {
+            const name = els.inputName.value.trim();
+            if (name === "") { els.nameError.classList.remove('hidden'); } 
+            else {
+                simState.studentName = name; simState.startTime = new Date();
+                els.nameError.classList.add('hidden');
+                els.welcomeScreen.classList.add('opacity-0', 'pointer-events-none');
+                
+                setTimeout(() => {
+                    els.welcomeScreen.classList.add('hidden');
+                    drawWires(); 
+                }, 500);
+                
+                els.displayName.innerText = simState.studentName;
+                els.badge.classList.remove('hidden'); els.badge.classList.add('flex');
+            }
+        });
+
+        // --- TRANSICIÓN A QUIZ ---
+        els.btnNext.addEventListener('click', () => {
+            if(!simState.missions.serial || !simState.missions.parallel || !simState.missions.half || !simState.missions.full) {
+                alert("Completa primero las 4 misiones prácticas de transmisión y colisión para habilitar la evaluación.");
+                return;
+            }
+            els.simView.classList.add('hidden');
+            els.quizView.classList.remove('hidden'); els.quizView.classList.add('flex');
+            els.btnNext.classList.add('hidden'); 
+            initDragAndDrop();
+        });
+
+        // --- LÓGICA DRAG & DROP OFFLINE CON LÍMITE DE ERRORES ---
+        function initDragAndDrop() {
+            if(els.dragContainer.children.length > 0) return; 
+
+            els.dragContainer.innerHTML = '';
+            els.dropContainer.innerHTML = '';
+            matchedCount = 0;
+            simState.score = 0;
+            simState.errors = 0;
+            els.scoreDisplay.innerText = `0 / 10`;
+            els.errorDisplay.innerText = `0 / 5`;
+
+            const terms = [...matchData].sort(() => Math.random() - 0.5);
+            const defs = [...matchData].sort(() => Math.random() - 0.5);
+
+            terms.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'draggable-item bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-bold px-4 py-3 rounded-xl shadow-md border-2 border-fuchsia-700 text-center text-sm transition-colors cursor-grab';
+                el.draggable = true;
+                el.id = `drag-${item.id}`;
+                el.dataset.id = item.id;
+                el.innerText = item.term;
+                
+                el.addEventListener('dragstart', dragStart);
+                el.addEventListener('dragend', dragEnd);
+                els.dragContainer.appendChild(el);
+            });
+
+            defs.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'drop-zone bg-fuchsia-50 rounded-xl p-3 flex flex-col justify-center shadow-inner relative overflow-hidden text-sm';
+                el.dataset.match = item.id;
+                
+                const desc = document.createElement('p');
+                desc.className = 'text-gray-700 pointer-events-none font-medium';
+                desc.innerText = item.desc;
+                
+                el.appendChild(desc);
+                
+                el.addEventListener('dragover', dragOver);
+                el.addEventListener('dragleave', dragLeave);
+                el.addEventListener('drop', drop);
+                els.dropContainer.appendChild(el);
+            });
+        }
+
+        let draggedElement = null;
+        function dragStart(e) { draggedElement = e.target; e.target.classList.add('dragging'); e.dataTransfer.setData('text/plain', e.target.dataset.id); }
+        function dragEnd(e) { e.target.classList.remove('dragging'); }
+        function dragOver(e) { e.preventDefault(); if(!this.classList.contains('matched')) this.classList.add('drag-over'); }
+        function dragLeave(e) { this.classList.remove('drag-over'); }
+
+        function drop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            if(this.classList.contains('matched')) return; 
+
+            const draggedId = e.dataTransfer.getData('text/plain');
+            const targetMatch = this.dataset.match;
+
+            if (draggedId === targetMatch) {
+                this.classList.add('matched');
+                this.appendChild(draggedElement);
+                draggedElement.draggable = false; 
+                draggedElement.classList.replace('bg-fuchsia-600', 'bg-emerald-600');
+                draggedElement.classList.replace('hover:bg-fuchsia-500', 'hover:bg-emerald-500');
+                draggedElement.classList.replace('border-fuchsia-700', 'border-emerald-700');
+                draggedElement.classList.replace('cursor-grab', 'cursor-default');
+                draggedElement.classList.remove('shadow-md');
+                
+                matchedCount++;
+                simState.score = matchedCount;
+                els.scoreDisplay.innerText = `${matchedCount} / ${matchData.length}`;
+
+                if (matchedCount === matchData.length) {
+                    endQuiz(true); 
+                }
+            } else {
+                this.classList.add('shake-error');
+                setTimeout(() => this.classList.remove('shake-error'), 400);
+
+                simState.errors++;
+                els.errorDisplay.innerText = `${simState.errors} / 5`;
+
+                if (simState.errors >= 5) {
+                    endQuiz(false); 
+                }
+            }
+        }
+
+        function endQuiz(isVictory) {
+            document.querySelectorAll('.draggable-item').forEach(el => {
+                el.draggable = false;
+                el.classList.remove('cursor-grab', 'hover:bg-fuchsia-500');
+                el.classList.add('cursor-default');
+            });
+
+            const title = isVictory ? '¡Asimilación Perfecta!' : '¡Límite de Errores Alcanzado!';
+            const subtitle = isVictory
+                ? 'Has dominado los protocolos de comunicación y métodos de transferencia.'
+                : 'Se ha terminado el examen. Puedes descargar el certificado con tu puntuación actual.';
+            const bgClass = isVictory ? 'bg-emerald-50' : 'bg-red-50';
+            const borderClass = isVictory ? 'border-emerald-200' : 'border-red-200';
+            const textClass = isVictory ? 'text-emerald-800' : 'text-red-800';
+            const btnClass = isVictory ? 'from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600' : 'from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600';
+
+            els.quizVictory.className = `hidden flex-col items-center justify-center mt-6 p-6 rounded-xl border-2 ${bgClass} ${borderClass} shadow-inner w-full`;
+            els.quizVictory.innerHTML = `
+                <h3 class="text-2xl font-bold ${textClass} mb-2">${title}</h3>
+                <p class="${isVictory ? 'text-emerald-700' : 'text-red-700'} mb-6 text-center">${subtitle}</p>
+                <button type="button" id="btnDownloadCert" class="px-8 py-4 bg-gradient-to-r ${btnClass} text-white text-lg font-bold shadow-lg transition-all duration-300 rounded-xl flex items-center gap-3 hover:-translate-y-1">
+                    Descargar Certificado PDF
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </button>
+            `;
+
+            els.quizPlayground.classList.add('hidden');
+            setTimeout(() => els.quizVictory.classList.remove('hidden'), 500);
+            els.quizVictory.classList.add('flex');
+
+            document.getElementById('btnDownloadCert').addEventListener('click', downloadPDF);
+        }
+
+        // --- TUTOR LOCAL OFFLINE ---
+        els.openChatBtn.addEventListener('click', () => {
+            els.chatWindow.classList.remove('hidden'); els.chatWindow.classList.add('flex');
+            setTimeout(() => els.chatWindow.classList.add('ai-chat-enter-active'), 10);
+            els.openChatBtn.classList.add('hidden');
+        });
+
+        els.closeChatBtn.addEventListener('click', () => {
+            els.chatWindow.classList.remove('ai-chat-enter-active');
+            setTimeout(() => { els.chatWindow.classList.add('hidden'); els.chatWindow.classList.remove('flex'); els.openChatBtn.classList.remove('hidden'); }, 300);
+        });
+
+        function addChatMessage(text, isUser) {
+            const div = document.createElement('div');
+            div.className = isUser ? "bg-fuchsia-700 text-white p-3 rounded-lg rounded-tr-none self-end shadow-sm max-w-[85%]" : "bg-fuchsia-100 text-fuchsia-900 p-3 rounded-lg rounded-tl-none self-start shadow-sm border border-fuchsia-200 max-w-[85%]";
+            div.innerText = text;
+            els.chatMessages.appendChild(div);
+            els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+        }
+
+        function getLocalTutorResponse(userInput) {
+            const q = userInput.toLowerCase();
+            if (q.includes("serial") || q.includes("paralel")) return "En Serial, los datos viajan lentos pero estables uno por uno. En Paralelo, viajan 8 o más datos al mismo tiempo, es más rápido pero en distancias largas sufren de interferencia.";
+            else if (q.includes("simplex") || q.includes("duplex") || q.includes("half") || q.includes("full")) return "Simplex es como la TV: solo recibes. Half-Duplex es como un Walkie-Talkie: hablas o escuchas, pero no ambos. Full-Duplex es como una llamada telefónica: ambos pueden hablar y escuchar al mismo tiempo.";
+            else if (q.includes("sincrono") || q.includes("asincrono") || q.includes("baud")) return "Los protocolos síncronos comparten un 'reloj' para saber cuándo leer el dato. Los asíncronos no tienen reloj, así que deben acordar antes una velocidad (Baud Rate) para entenderse.";
+            else if (q.includes("colision")) return "Ocurre en Half-Duplex cuando B intenta enviar un dato mientras A todavía no ha terminado de transmitir. En esta simulación, el sistema previene la colisión desactivando temporalmente el botón contrario.";
+            else return `Observando el simulador: Estás en modo ${simState.mode.toUpperCase()} y dirección ${simState.duplex.toUpperCase()}. Te sugiero probar hacer clic muy rápido en ambos botones de enviar estando en Half-Duplex para ver qué pasa.`;
+        }
+
+        els.btnSendChat.addEventListener('click', () => {
+            const text = els.chatInput.value.trim();
+            if(!text) return;
+            addChatMessage(text, true); els.chatInput.value = '';
+            setTimeout(() => addChatMessage(getLocalTutorResponse(text), false), 500);
+        });
+        els.chatInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') els.btnSendChat.click(); });
+
+        // --- DESCARGA DE CERTIFICADO PDF DEFINITIVA ---
+        function downloadPDF() {
+            const btn = document.getElementById('btnDownloadCert');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = "Generando PDF...";
+
+            const endTime = new Date();
+            const timeDiff = Math.floor((endTime - simState.startTime) / 1000); 
+            const minutes = Math.floor(timeDiff / 60);
+            const seconds = timeDiff % 60;
+            
+            const certHTML = `
+                <div style="width: 1056px; height: 816px; background-color: #ffffff; padding: 40px; box-sizing: border-box; font-family: 'Times New Roman', Times, serif; color: #1e293b; position: relative; overflow: hidden; text-align: center;">
+                    <div style="border: 8px solid #a21caf; border-radius: 12px; width: 100%; height: 100%; padding: 40px; box-sizing: border-box; text-align: center; position: relative; background-color: #ffffff;">
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.04; font-size: 250px; z-index: 1; font-weight: bold; font-family: Arial, sans-serif;">TX/RX</div>
+                        <div style="position: relative; z-index: 10;">
+                            <h1 style="color: #a21caf; font-size: 3.2em; text-transform: uppercase; margin-top: 10px; margin-bottom: 5px; letter-spacing: 2px;">Certificado de Laboratorio</h1>
+                            <h2 style="color: #475569; font-size: 1.6em; margin-bottom: 25px; font-weight: normal;">Arquitectura: Protocolos de Comunicación</h2>
+                            <p style="font-size: 1.3em; color: #475569; margin-bottom: 5px;">Acreditación técnica otorgada a:</p>
+                            <div style="font-size: 2.6em; font-weight: bold; color: #0f172a; margin: 15px 0; border-bottom: 2px solid #d946ef; display: inline-block; padding-bottom: 5px;">${simState.studentName}</div>
+                            <p style="font-size: 1.25em; max-width: 850px; margin: 15px auto 0; line-height: 1.5;">Por demostrar dominio en la manipulación y análisis de protocolos de comunicación. Comprendiendo la diferencia en arquitectura de buses seriales vs paralelos, así como métodos de direccionalidad de canal (Simplex, Half-Duplex, Full-Duplex).</p>
+                            
+                            <div style="text-align: left; margin: 30px auto; max-width: 700px; font-size: 1.25em; line-height: 1.6; background-color: #fdf4ff; padding: 25px 35px; border-radius: 8px; border-left: 6px solid #d946ef;">
+                                <strong style="color: #86198f; font-size: 1.1em; display: block; margin-bottom: 10px;">Validación de Competencias:</strong>
+                                • <b>Tiempo de sesión en laboratorio:</b> ${minutes} min ${seconds} seg<br>
+                                • <b>Análisis de Cargas:</b> ${simState.interactions} tramas transmitidas.<br>
+                                • <b style="color: #a21caf;">Evaluación Teórica de Conceptos:</b> ${simState.score}/${matchData.length} aciertos.<br>
+                                • <b>Errores Cometidos:</b> ${simState.errors}/5.
+                            </div>
+                            
+                            <div style="margin-top: 35px; font-size: 1.1em; color: #64748b;">
+                                <div style="border-top: 2px solid #94a3b8; width: 350px; margin: 0 auto; padding-top: 15px;">
+                                    <div style="font-weight: bold; color: #1e293b; font-size: 1.2em;">Aslin Gonzalo Botello Plata</div>
+                                    <div style="font-size: 0.9em; margin-top: 5px;">Autoría y Diseño Pedagógico</div>
+                                    <div style="font-size: 0.9em; margin-top: 2px; font-weight: bold;">Universidad de La Guajira</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const opt = {
+                margin: 0,
+                filename: `Certificado_Protocolos_${simState.studentName.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 1.0 },
+                html2canvas: { scale: 2, useCORS: true, letterRendering: true, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'landscape' }
+            };
+
+            html2pdf().set(opt).from(certHTML).save().then(() => {
+                btn.innerHTML = originalText;
+            }).catch(err => {
+                console.error("Error PDF:", err);
+                btn.innerHTML = "Error, intentar de nuevo";
+            });
+        }
+
+    </script>
+</body>
+</html>
